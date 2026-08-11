@@ -1,0 +1,1313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vocab Companion & Study Tracker</title>
+  <style>
+    :root {
+      --bg-color: #0f172a;
+      --card-bg: #1e293b;
+      --card-hover: #334155;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-blue: #38bdf8;
+      --accent-wk: #f472b6;
+      --accent-kaishi: #10b981;
+      --accent-tobira: #fb923c;
+      --border-color: #334155;
+      
+      --color-red: #ef4444;
+      --color-red-bg: #450a0a;
+      --color-yellow: #eab308;
+      --color-yellow-bg: #422006;
+      --color-green: #22c55e;
+      --color-green-bg: #052e16;
+
+      --vocab-word-color: #a855f7;
+
+      --tile-size: minmax(160px, 1fr);
+      --grid-gap: 8px;
+      --container-padding: 20px;
+    }
+
+    body.compact-mode {
+      --tile-size: minmax(130px, 1fr);
+      --grid-gap: 4px;
+      --container-padding: 10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      padding: var(--container-padding);
+      line-height: 1.5;
+    }
+
+    /* Controls Header */
+    header {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 14px 20px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 10px;
+      z-index: 100;
+      box-shadow: 0 10px 25px -5px rgba(0,0,0,0.5);
+    }
+
+    .control-group { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    label { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; }
+
+    select, input, button {
+      background: #0f172a;
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.875rem;
+      outline: none;
+    }
+
+    select:focus, input:focus { border-color: var(--accent-blue); }
+
+    .btn { cursor: pointer; font-weight: 600; transition: all 0.2s ease; display: inline-flex; align-items: center; gap: 6px; }
+    .btn:hover { background: var(--card-hover); }
+
+    .btn-toggle { border-color: var(--border-color); }
+    .btn-toggle.active { background: var(--accent-blue); color: #0f172a; border-color: var(--accent-blue); }
+
+    .stats { display: flex; gap: 8px; font-size: 0.8rem; }
+    .stat-badge { padding: 2px 8px; border-radius: 4px; font-weight: bold; }
+    .stat-red { background: var(--color-red-bg); color: var(--color-red); }
+    .stat-yellow { background: var(--color-yellow-bg); color: var(--color-yellow); }
+    .stat-green { background: var(--color-green-bg); color: var(--color-green); }
+
+    .app-layout { display: flex; gap: 20px; align-items: flex-start; }
+
+    /* Sidebar Nav */
+    .sidebar-nav {
+      position: sticky;
+      top: 85px;
+      width: 150px;
+      flex-shrink: 0;
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 10px;
+      max-height: calc(100vh - 105px);
+      overflow-y: auto;
+    }
+
+    .sidebar-title { font-size: 0.75rem; font-weight: bold; color: var(--text-muted); text-transform: uppercase; margin-bottom: 8px; padding-bottom: 4px; border-bottom: 1px solid var(--border-color); }
+    .sidebar-links { list-style: none; display: flex; flex-direction: column; gap: 2px; }
+    
+    .sidebar-link { 
+      display: block; 
+      padding: 4px 6px; 
+      border-radius: 6px; 
+      color: var(--text-main); 
+      text-decoration: none; 
+      font-size: 0.8rem; 
+      font-weight: 500; 
+      transition: background 0.15s; 
+      cursor: pointer; 
+      white-space: nowrap; 
+      overflow: hidden; 
+      text-overflow: ellipsis; 
+    }
+    .sidebar-link:hover { background: var(--card-hover); color: var(--accent-blue); }
+
+    .grid-content { flex-grow: 1; min-width: 0; }
+    .section-container { margin-bottom: 24px; scroll-margin-top: 90px; }
+    .section-header-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; padding-bottom: 4px; border-bottom: 2px solid var(--border-color); }
+    .section-title { font-size: 1.2rem; font-weight: 700; }
+    .section-title span.count { font-size: 0.85rem; color: var(--text-muted); font-weight: normal; }
+
+    /* Mark All Group */
+    .mark-all-group { display: flex; align-items: center; gap: 6px; background: #0f172a; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border-color); }
+    body:not(.marking-mode) .mark-all-group { display: none; }
+    .mark-all-label { font-size: 0.75rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; }
+    .mark-dot { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.2); cursor: pointer; transition: transform 0.15s ease; padding: 0; }
+    .mark-dot:hover { transform: scale(1.2); }
+    .mark-dot.dot-clear { background: #334155; }
+    .mark-dot.dot-red { background: var(--color-red); }
+    .mark-dot.dot-yellow { background: var(--color-yellow); }
+    .mark-dot.dot-green { background: var(--color-green); }
+
+    /* Vocab Grid & Side-by-Side Cards with Vertical Pills Column */
+    .vocab-grid { display: grid; grid-template-columns: repeat(auto-fill, var(--tile-size)); gap: var(--grid-gap); }
+
+    .vocab-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: row;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 6px;
+      text-align: left;
+      cursor: pointer;
+      user-select: none;
+      //min-height: 72px;
+      position: relative;
+      transition: transform 0.1s ease, border-color 0.2s, background-color 0.2s;
+      overflow: hidden;
+    }
+    body.compact-mode .vocab-card { padding: 6px 8px; /*min-height: 56px;*/ gap: 4px; }
+
+    .vocab-card:hover { transform: translateY(-2px); border-color: var(--accent-blue); }
+    .vocab-card[data-state="1"] { border-color: var(--color-red); background-color: var(--color-red-bg); }
+    .vocab-card[data-state="2"] { border-color: var(--color-yellow); background-color: var(--color-yellow-bg); }
+    .vocab-card[data-state="3"] { border-color: var(--color-green); background-color: var(--color-green-bg); }
+
+    body.marking-mode .vocab-card { cursor: crosshair; }
+
+    /* Left Side: Word Display Area that wraps independently */
+    .vocab-card-main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    /* Word Display Text (Guaranteed Full Width wrapping inside left container) */
+    .vocab-card-display {
+      font-size: 1.15rem;
+      font-weight: bold;
+      color: var(--vocab-word-color);
+      font-family: "Kaku Gothic Pro", "Noto Sans JP", sans-serif;
+      line-height: 1.3;
+      width: 100%;
+      word-break: break-all;
+      overflow-wrap: anywhere;
+    }
+    body.compact-mode .vocab-card-display { font-size: 0.95rem; }
+
+    .vocab-card-display ruby { ruby-position: over; }
+    .vocab-card-display rt { font-size: 0.55em; color: var(--text-muted); font-weight: normal; }
+    .vocab-inline-subreading { font-size: 0.8em; font-weight: normal; color: var(--text-muted); margin-left: 2px; display: inline-block; }
+
+    /* Right Side: Vertically Stacked Tags Column */
+    .card-tags {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      align-items: flex-end;
+      flex-shrink: 0;
+    }
+
+    .card-tag {
+      font-size: 0.6rem;
+      padding: 1.5px 4px;
+      border-radius: 3px;
+      font-weight: 700;
+      line-height: 1;
+      white-space: nowrap;
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid var(--border-color);
+    }
+
+    /* Distinct Tag Category Colors */
+    .tag-genki, .card-tag.tag-genki { color: #fff; border: 1px solid #0284c7; background: #0369a1; }
+    .tag-wk, .card-tag.tag-wk { color: #e9d5ff; border: 1px solid #7e22ce; background: #581c87; }
+    .tag-kaishi, .card-tag.tag-kaishi { color: #fff; border: 1px solid #475569; background: #1e293b; }
+    .tag-tobira, .card-tag.tag-tobira { color: #fff; border: 1px solid #b45309; background: #78350f; }
+
+    /* Dynamic Modal Overlay Stack */
+    #modal-container-root {
+      position: relative;
+    }
+
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(4px);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .modal-overlay.active { opacity: 1; pointer-events: auto; }
+
+    .modal-content {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      width: 90%;
+      max-width: 1000px;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      padding: 24px;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+      position: relative;
+    }
+    
+    .modal-header { display: flex; align-items: center; gap: 16px; border-bottom: 1px solid var(--border-color); padding-bottom: 14px; margin-bottom: 14px; flex-shrink: 0; }
+    .modal-body-scrollable { overflow-y: auto; padding-right: 4px; flex-grow: 1; }
+
+    .modal-body-container { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+    @media (max-width: 768px) {
+      .modal-body-container { grid-template-columns: 1fr; }
+    }
+
+    .modal-close { position: absolute; top: 16px; right: 16px; background: transparent; border: none; font-size: 1.5rem; color: var(--text-muted); cursor: pointer; z-index: 10; }
+    .modal-close:hover { color: var(--text-main); }
+
+    .modal-vocab-word {
+      font-size: 2.8rem;
+      line-height: 1.1;
+      font-family: "Kaku Gothic Pro", "Noto Sans JP", sans-serif;
+      background: #0f172a;
+      border: 1px solid var(--border-color);
+      padding: 10px 18px;
+      border-radius: 12px;
+      color: var(--vocab-word-color);
+      font-weight: bold;
+      word-break: break-word;
+    }
+
+    .tag-container { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+    .tag { padding: 2px 8px; border-radius: 4px; font-size: 0.8rem; font-weight: 500; border: 1px solid var(--border-color); }
+
+    .modal-mark-box { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 4px 8px; background: #0f172a; border: 1px solid var(--border-color); border-radius: 6px; width: fit-content; }
+
+    .readings-box { background: #0f172a; border: 1px solid var(--border-color); border-radius: 8px; padding: 12px; margin-bottom: 14px; display: grid; grid-template-columns: 1fr; gap: 10px; }
+    .reading-item .label { font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; font-weight: bold; }
+    .reading-item .val { font-size: 1.05rem; font-weight: 600; color: var(--accent-blue); word-break: break-word; }
+
+    .static-panel { background: #0f172a; border: 1px solid var(--border-color); border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+    .static-panel-title { font-size: 0.85rem; font-weight: bold; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em; }
+
+    .kanji-cell-container { display: flex; flex-wrap: wrap; gap: 6px; }
+    .kanji-cell {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      font-size: 1.5rem;
+      font-family: "Kaku Gothic Pro", "Noto Sans JP", sans-serif;
+      background: #1e293b;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .kanji-cell:hover { border-color: var(--accent-blue); background: var(--card-hover); transform: scale(1.08); }
+
+    details.compact-notes { background: #0f172a; border: 1px solid var(--border-color); border-radius: 8px; padding: 8px 12px; }
+    details.compact-notes summary { font-size: 0.85rem; font-weight: bold; cursor: pointer; color: var(--text-muted); }
+    details.compact-notes[open] summary { color: var(--text-main); margin-bottom: 8px; }
+
+    /* Sentence Blocks */
+    .sentence-block { background: #0f172a; border: 1px solid var(--border-color); border-radius: 8px; padding: 12px; margin-bottom: 10px; }
+    .sentence-block.source-wk { border-left: 4px solid var(--accent-wk); }
+    .sentence-block.source-kaishi { border-left: 4px solid var(--accent-kaishi); }
+    
+    .sentence-japanese { font-size: 1.25rem; line-height: 1.6; margin-bottom: 6px; color: var(--text-main); font-family: "Kaku Gothic Pro", "Noto Sans JP", sans-serif; word-break: break-word; }
+    .sentence-japanese ruby { ruby-position: over; }
+    .sentence-japanese rt { font-size: 0.6em; color: var(--accent-blue); }
+
+    .sentence-english-wrapper {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px dashed var(--border-color);
+      border-radius: 6px;
+      padding: 6px 10px;
+      cursor: pointer;
+      position: relative;
+      transition: all 0.2s ease;
+    }
+    .sentence-english-wrapper::before {
+      content: 'Hover to reveal translation';
+      display: block;
+      color: var(--accent-blue);
+      font-size: 0.75rem;
+      font-style: italic;
+      opacity: 0.8;
+      transition: opacity 0.2s ease;
+    }
+    .sentence-english-text {
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      height: 0;
+      overflow: hidden;
+    }
+    .sentence-english-wrapper:hover::before { display: none; }
+    .sentence-english-wrapper:hover .sentence-english-text { opacity: 1; height: auto; }
+
+    /* Vocabulary Accordion List inside Kanji Modal */
+    .vocab-list { display: flex; flex-direction: column; gap: 6px; max-height: 350px; overflow-y: auto; overflow-x: hidden; padding-right: 4px; }
+    .vocab-item { background: #0f172a; border: 1px solid var(--border-color); border-radius: 6px; padding: 6px 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; transition: border-color 0.2s, background-color 0.2s; cursor: pointer; }
+    .vocab-item:hover { border-color: var(--accent-blue); background: var(--card-hover); }
+
+    .vocab-word-container { font-size: 1.05rem; font-weight: bold; color: var(--vocab-word-color); line-height: 1.3; flex: 0 1 auto; min-width: 0; word-break: break-word; }
+    .vocab-word-container ruby { ruby-position: over; }
+    .vocab-word-container rt { font-size: 0.55em; color: var(--text-muted); font-weight: normal; }
+
+    .vocab-meaning-wrapper { flex: 1 1 120px; min-width: 0; font-size: 0.8rem; line-height: 1.25; color: var(--text-main); word-break: break-word; }
+    .vocab-tag-group { display: flex; flex-direction: column; gap: 3px; align-items: flex-end; margin-left: auto; flex-shrink: 0; }
+    .vocab-tag { font-size: 0.65rem; padding: 1px 5px; border-radius: 4px; white-space: nowrap; font-weight: 600; line-height: 1.2; }
+
+    /* Dialog Modals */
+    .dialog-buttons { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+    .btn-danger { background: var(--color-red-bg); color: var(--color-red); border-color: var(--color-red); }
+    .btn-danger:hover { background: var(--color-red); color: white; }
+    .btn-secondary { background: var(--card-hover); border-color: var(--border-color); }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="control-group">
+      <div>
+        <label for="filter-select">Group By</label><br>
+        <select id="filter-select">
+          <option value="all">All Vocab</option>
+          <option value="genki">Genki Chapter</option>
+          <option value="wk">WaniKani Level</option>
+          <option value="kaishi">Kaishi Frequency (100s)</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="search-input">Search</label><br>
+        <input type="text" id="search-input" placeholder="Word, reading, or meaning...">
+      </div>
+
+      <div>
+        <label>&nbsp;</label><br>
+        <button id="marking-toggle" class="btn btn-toggle">Marking Mode: OFF</button>
+      </div>
+
+      <div>
+        <label>&nbsp;</label><br>
+        <button id="compact-toggle" class="btn btn-toggle">Compact: OFF</button>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="stats">
+        <span class="stat-badge stat-red" id="count-red">Red: 0</span>
+        <span class="stat-badge stat-yellow" id="count-yellow">Yellow: 0</span>
+        <span class="stat-badge stat-green" id="count-green">Green: 0</span>
+      </div>
+
+      <button id="reset-marks-btn" class="btn btn-danger">Reset Markings</button>
+      <button id="export-btn" class="btn">Export Marks</button>
+      <button id="import-btn" class="btn">Import Marks</button>
+      <input type="file" id="import-file" accept=".json" style="display: none;">
+      <input type="file" id="data-file" accept=".json" style="display: none;">
+    </div>
+  </header>
+
+  <div class="app-layout">
+    <aside class="sidebar-nav">
+      <div class="sidebar-title">Quick Nav</div>
+      <ul class="sidebar-links" id="sidebar-links"></ul>
+    </aside>
+
+    <main id="grid-container" class="grid-content">Loading vocab data...</main>
+  </div>
+
+  <!-- Dynamic Modal Root Container -->
+  <div id="modal-container-root"></div>
+
+  <!-- Reset Confirmation Modal -->
+  <div class="modal-overlay" id="reset-confirm-modal" style="z-index: 10000;">
+    <div class="modal-content" style="max-width: 450px;">
+      <h3>Confirm Marking Reset</h3>
+      <p style="margin-top: 10px; color: var(--text-muted);">Are you sure you want to clear all marked vocabulary? This action cannot be undone.</p>
+      <div class="dialog-buttons">
+        <button class="btn btn-secondary" id="reset-cancel-btn">Cancel</button>
+        <button class="btn btn-danger" id="reset-confirm-btn">Reset All</button>
+      </div>
+    </div>
+  </div>
+
+<!-- Mark All Overwrite Confirmation Modal -->
+<div class="modal-overlay" id="overwrite-confirm-modal">
+  <div class="modal-content" style="max-width: 500px;">
+    <h3>Overwrite Existing Markings?</h3>
+    <p style="margin-top: 10px; color: var(--text-muted);">This section already contains marked items. Choose how you want to handle existing marks:</p>
+    <div class="dialog-buttons">
+      <button class="btn btn-secondary" id="overwrite-cancel-btn">Cancel</button>
+      <button class="btn" id="overwrite-skip-btn">Skip Marked Items</button>
+      <button class="btn btn-danger" id="overwrite-confirm-btn">Overwrite All</button>
+    </div>
+  </div>
+</div>
+
+  <script>
+    let rawKanjiData = [];
+    let vocabList = [];
+    let kanjiMap = new Map();
+    let isMarkingMode = false;
+    let isCompactMode = false;
+    let markState = JSON.parse(localStorage.getItem('vocab_color_state') || '{}');
+
+    // Helper: Formats word + reading to Furigana Ruby or Clean Subreading
+    function formatFuriganaHtml(word, rawReading) {
+      if (!rawReading) return `<span>${word}</span>`;
+
+      let cleanWord = word;
+      let cleanReading = rawReading;
+      let matchParen = word.match(/\(([^\)]+)\)/);
+      let parenSuffix = '';
+
+      if (matchParen) {
+        parenSuffix = matchParen[0];
+        cleanWord = word.replace(/\([^\)]+\)/, '').trim();
+        cleanReading = rawReading.replace(/\([^\)]+\)/, '').trim();
+      }
+
+      if (rawReading.includes('・') || rawReading.includes(',')) {
+        return `<span>${word}</span> <span class="vocab-inline-subreading">${rawReading}</span>`;
+      } 
+      
+      if (cleanReading && cleanReading !== cleanWord) {
+        return `<ruby>${cleanWord}<rt>${cleanReading}</rt></ruby>${parenSuffix ? `<span class="vocab-inline-subreading">${parenSuffix}</span>` : ''}`;
+      }
+
+      return `<span>${word}</span>`;
+    }
+
+    // Helper: Shortens navigation section titles for sidebar nav
+    function shortenNavLabel(fullLabel) {
+      return fullLabel
+        .replace('WaniKani Level', 'WK Lvl')
+        .replace('Kaishi ', 'K# ')
+        .replace('Genki Ch ', 'Ch ')
+        .replace('Uncategorized', 'Uncat');
+    }
+
+    // Dynamic Modal Stack Handling
+    const modalStack = [];
+    const modalRoot = document.getElementById('modal-container-root');
+
+    function pushModal(overlayElement) {
+      const baseZIndex = 1000 + modalStack.length * 10;
+      overlayElement.style.zIndex = baseZIndex;
+      modalRoot.appendChild(overlayElement);
+      modalStack.push(overlayElement);
+
+      requestAnimationFrame(() => {
+        overlayElement.classList.add('active');
+      });
+
+      overlayElement.addEventListener('click', (e) => {
+        if (e.target === overlayElement) popModal();
+      });
+    }
+
+    function popModal() {
+      if (modalStack.length === 0) return;
+      const overlayElement = modalStack.pop();
+      overlayElement.classList.remove('active');
+      setTimeout(() => {
+        if (overlayElement.parentNode) {
+          overlayElement.parentNode.removeChild(overlayElement);
+        }
+      }, 200);
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') popModal();
+    });
+
+    const gridContainer = document.getElementById('grid-container');
+    const sidebarLinks = document.getElementById('sidebar-links');
+    const filterSelect = document.getElementById('filter-select');
+    const searchInput = document.getElementById('search-input');
+    const markingToggle = document.getElementById('marking-toggle');
+    const compactToggle = document.getElementById('compact-toggle');
+
+    function isKanjiChar(ch) {
+      return /^[\u4E00-\u9FAF\u3400-\u4DBF]$/.test(ch);
+    }
+
+    function getTagClass(tagText) {
+      if (tagText.startsWith('GK') || tagText.startsWith('Genki')) return 'tag-genki';
+      if (tagText.startsWith('WK')) return 'tag-wk';
+      if (tagText.startsWith('K#') || tagText.startsWith('Kaishi')) return 'tag-kaishi';
+      if (tagText.startsWith('Tobira') || tagText.startsWith('TB')) return 'tag-tobira';
+      return '';
+    }
+
+    markingToggle.addEventListener('click', () => {
+      isMarkingMode = !isMarkingMode;
+      markingToggle.classList.toggle('active', isMarkingMode);
+      markingToggle.textContent = `Marking Mode: ${isMarkingMode ? 'ON' : 'OFF'}`;
+      document.body.classList.toggle('marking-mode', isMarkingMode);
+    });
+
+    compactToggle.addEventListener('click', () => {
+      isCompactMode = !isCompactMode;
+      compactToggle.classList.toggle('active', isCompactMode);
+      compactToggle.textContent = `Compact: ${isCompactMode ? 'ON' : 'OFF'}`;
+      document.body.classList.toggle('compact-mode', isCompactMode);
+    });
+
+    filterSelect.addEventListener('change', renderGrid);
+    searchInput.addEventListener('input', renderGrid);
+
+    document.getElementById('export-btn').addEventListener('click', () => {
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(markState, null, 2));
+      const downloadAnchor = document.createElement('a');
+      downloadAnchor.setAttribute("href", dataStr);
+      downloadAnchor.setAttribute("download", "vocab_marks.json");
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      downloadAnchor.remove();
+    });
+
+    const importFileInput = document.getElementById('import-file');
+    document.getElementById('import-btn').addEventListener('click', () => {
+      importFileInput.value = '';
+      importFileInput.click();
+    });
+    importFileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        try {
+          const imported = JSON.parse(evt.target.result);
+          if (typeof imported === 'object' && imported !== null) {
+            markState = imported;
+            localStorage.setItem('vocab_color_state', JSON.stringify(markState));
+            renderGrid();
+            alert('Vocab marks imported successfully!');
+          }
+        } catch (err) {
+          alert('Failed to parse imported JSON file.');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    const resetConfirmModal = document.getElementById('reset-confirm-modal');
+    document.getElementById('reset-marks-btn').addEventListener('click', () => resetConfirmModal.classList.add('active'));
+    document.getElementById('reset-cancel-btn').addEventListener('click', () => resetConfirmModal.classList.remove('active'));
+    document.getElementById('reset-confirm-btn').addEventListener('click', () => {
+      markState = {};
+      localStorage.setItem('vocab_color_state', JSON.stringify(markState));
+      resetConfirmModal.classList.remove('active');
+      renderGrid();
+    });
+
+    async function loadData() {
+      try {
+        const res = await fetch('kanji_data.json');
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        rawKanjiData = await res.json();
+        processData();
+        renderGrid();
+      } catch (err) {
+        gridContainer.innerHTML = `
+          <div style="text-align:center; padding: 40px; background: var(--card-bg); border-radius: 8px;">
+            <p style="margin-bottom: 12px; color: var(--text-muted);">Could not auto-load <code>kanji_data.json</code>.</p>
+            <button class="btn" onclick="document.getElementById('data-file').click()">Load JSON File Manually</button>
+          </div>`;
+      }
+    }
+
+    const dataFileInput = document.getElementById('data-file');
+    if (dataFileInput) {
+      dataFileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          try {
+            rawKanjiData = JSON.parse(event.target.result);
+            processData();
+            renderGrid();
+          } catch (err) {
+            alert('Failed to parse JSON file.');
+          }
+        };
+        reader.readAsText(file);
+      });
+    }
+
+    function processData() {
+      vocabList = [];
+      kanjiMap.clear();
+
+      const vocabMap = new Map();
+
+      rawKanjiData.forEach(k => {
+        if (k.kanji) kanjiMap.set(k.kanji, k);
+
+        (k.genki_vocab || []).forEach(v => {
+          const mainReading = v.furigana || v.reading || '';
+          const key = `${v.word}_${mainReading}`;
+          if (!vocabMap.has(key)) {
+            vocabMap.set(key, {
+              word: v.word,
+              reading: mainReading,
+              readings: [mainReading],
+              meaning: v.meaning || '',
+              genki_ch: v.clean_chapter,
+              tags: [`GK${v.clean_chapter ?? '?'}`],
+              sentences_wk: [],
+              sentences_kaishi: []
+            });
+          }
+        });
+
+        (k.wk_vocab || []).forEach(v => {
+          const key = `${v.word}_${v.reading || ''}`;
+          const sentences = [];
+          if (v.sentence_1) sentences.push({ sentence: v.sentence_1, meaning: v.sentence_1_meaning });
+          if (v.sentence_2) sentences.push({ sentence: v.sentence_2, meaning: v.sentence_2_meaning });
+          if (v.sentence_3) sentences.push({ sentence: v.sentence_3, meaning: v.sentence_3_meaning });
+
+          if (!vocabMap.has(key)) {
+            vocabMap.set(key, {
+              word: v.word,
+              reading: v.reading || '',
+              readings: [v.reading || ''],
+              meaning: v.meaning || '',
+              wk_level: v.level,
+              tags: [`WK${v.level ?? '?'}`],
+              sentences_wk: sentences,
+              sentences_kaishi: []
+            });
+          } else {
+            const existing = vocabMap.get(key);
+            if (!existing.wk_level) existing.wk_level = v.level;
+            if (!existing.tags.some(t => t.startsWith('WK'))) existing.tags.push(`WK${v.level ?? '?'}`);
+            if (sentences.length) existing.sentences_wk.push(...sentences);
+          }
+        });
+
+        (k.kaishi_vocab || []).forEach(v => {
+          const mainReading = v.reading || (v.readings ? v.readings[0] : '');
+          const key = `${v.word}_${mainReading}`;
+          const kSentences = v.sentence || v.sentence_html ? [{ 
+            sentence: v.sentence, 
+            sentence_meaning: v.sentence_meaning, 
+            sentence_html: v.sentence_html 
+          }] : [];
+
+          if (!vocabMap.has(key)) {
+            vocabMap.set(key, {
+              word: v.word,
+              reading: mainReading,
+              readings: v.readings || [mainReading],
+              meaning: v.meaning || '',
+              kaishi_freq: v.frequency_rank,
+              tags: [`K#${v.frequency_rank ?? '?'}`],
+              sentences_wk: [],
+              sentences_kaishi: kSentences
+            });
+          } else {
+            const existing = vocabMap.get(key);
+            if (!existing.kaishi_freq) existing.kaishi_freq = v.frequency_rank;
+            if (!existing.tags.some(t => t.startsWith('K#'))) existing.tags.push(`K#${v.frequency_rank ?? '?'}`);
+            if (kSentences.length) existing.sentences_kaishi.push(...kSentences);
+          }
+        });
+      });
+
+      vocabMap.forEach(v => {
+        const seenJapanese = new Set();
+
+        v.sentences_wk = (v.sentences_wk || []).filter(s => {
+          const normalized = (s.sentence || '').replace(/\s+/g, '');
+          if (!normalized || seenJapanese.has(normalized)) return false;
+          seenJapanese.add(normalized);
+          return true;
+        });
+
+        v.sentences_kaishi = (v.sentences_kaishi || []).filter(s => {
+          const normalized = (s.sentence || s.sentence_html || '').replace(/<[^>]*>/g, '').replace(/\s+/g, '');
+          if (!normalized || seenJapanese.has(normalized)) return false;
+          seenJapanese.add(normalized);
+          return true;
+        });
+      });
+
+      vocabList = Array.from(vocabMap.values());
+    }
+
+    function getGroupKey(item, filter) {
+      if (filter === 'genki') {
+        return item.genki_ch ? `Genki Ch ${item.genki_ch}` : 'Uncategorized';
+      }
+      if (filter === 'wk') {
+        return item.wk_level ? `WaniKani Level ${item.wk_level}` : 'Uncategorized';
+      }
+      if (filter === 'kaishi') {
+        if (typeof item.kaishi_freq === 'number') {
+          const start = Math.floor((item.kaishi_freq - 1) / 100) * 100 + 1;
+          const end = start + 99;
+          return `Kaishi ${start}-${end}`;
+        }
+        return 'Uncategorized';
+      }
+      return 'All Vocabulary';
+    }
+
+    function renderGrid() {
+      const filter = filterSelect.value;
+      const query = searchInput.value.toLowerCase().trim();
+
+      const filtered = vocabList.filter(v => {
+        if (!query) return true;
+        return (v.word && v.word.toLowerCase().includes(query)) ||
+               (v.reading && v.reading.toLowerCase().includes(query)) ||
+               (v.meaning && v.meaning.toLowerCase().includes(query));
+      });
+
+      const groups = {};
+      filtered.forEach(item => {
+        const key = getGroupKey(item, filter);
+        if (!groups[key]) groups[key] = [];
+        groups[key].push(item);
+      });
+
+      gridContainer.innerHTML = '';
+      sidebarLinks.innerHTML = '';
+
+      const sortedKeys = Object.keys(groups).sort((a, b) => {
+        if (a === 'Uncategorized') return 1;
+        if (b === 'Uncategorized') return -1;
+        
+        if (filter === 'kaishi') {
+          const numA = parseInt(a.replace(/\D/g, ''), 10) || 0;
+          const numB = parseInt(b.replace(/\D/g, ''), 10) || 0;
+          return numA - numB;
+        }
+
+        return a.localeCompare(b, undefined, { numeric: true });
+      });
+
+      sortedKeys.forEach((key, idx) => {
+        const secId = `section-${idx}`;
+
+        if (filter !== 'all') {
+          const li = document.createElement('li');
+          const link = document.createElement('a');
+          link.className = 'sidebar-link';
+          
+          const shortTitle = shortenNavLabel(key);
+          link.textContent = `${shortTitle} (${groups[key].length})`;
+          link.title = `${key} (${groups[key].length})`;
+          
+          link.addEventListener('click', () => {
+            const sec = document.getElementById(secId);
+            if (sec) sec.scrollIntoView({ behavior: 'smooth' });
+          });
+          li.appendChild(link);
+          sidebarLinks.appendChild(li);
+        }
+
+        renderSection(key, groups[key], secId);
+      });
+
+      if (filter === 'all') {
+        sidebarLinks.innerHTML = '<li class="sidebar-link" style="color:var(--text-muted); cursor:default; white-space:normal; font-size:0.75rem;">Select a grouping filter to use navigation.</li>';
+      }
+
+      updateStats();
+    }
+
+let pendingMarkAction = null;
+const overwriteConfirmModal = document.getElementById('overwrite-confirm-modal');
+
+// Modal button event listeners
+document.getElementById('overwrite-cancel-btn').addEventListener('click', () => {
+  pendingMarkAction = null;
+  overwriteConfirmModal.classList.remove('active');
+});
+
+document.getElementById('overwrite-skip-btn').addEventListener('click', () => {
+  if (pendingMarkAction) {
+    applyBatchMarking(pendingMarkAction.items, pendingMarkAction.targetState, 'skip');
+    pendingMarkAction = null;
+  }
+  overwriteConfirmModal.classList.remove('active');
+});
+
+document.getElementById('overwrite-confirm-btn').addEventListener('click', () => {
+  if (pendingMarkAction) {
+    applyBatchMarking(pendingMarkAction.items, pendingMarkAction.targetState, 'overwrite');
+    pendingMarkAction = null;
+  }
+  overwriteConfirmModal.classList.remove('active');
+});
+
+    function renderSection(title, items, id) {
+  const sec = document.createElement('section');
+  sec.className = 'section-container';
+  sec.id = id;
+
+  const headerBar = document.createElement('div');
+  headerBar.className = 'section-header-bar';
+  headerBar.innerHTML = `
+    <div class="section-title"><span>${title}</span> <span class="count">(${items.length})</span></div>
+    <div class="mark-all-group">
+      <span class="mark-all-label">Mark All:</span>
+      <button class="mark-dot dot-clear" title="Clear All"></button>
+      <button class="mark-dot dot-red" title="Mark Red"></button>
+      <button class="mark-dot dot-yellow" title="Mark Yellow"></button>
+      <button class="mark-dot dot-green" title="Mark Green"></button>
+    </div>
+  `;
+
+  const markDots = headerBar.querySelectorAll('.mark-dot');
+  const states = [0, 1, 2, 3];
+  
+  markDots.forEach((dot, idx) => {
+    dot.addEventListener('click', () => {
+      const targetState = states[idx];
+      
+      // Check if any item in this section already has a non-zero mark state
+      const hasMarkedItems = items.some(v => {
+        const key = `${v.word}_${v.reading}`;
+        return markState[key] !== undefined && markState[key] !== 0;
+      });
+
+      // Trigger warning modal if items are marked and user is assigning a color (not clearing)
+      if (hasMarkedItems && targetState !== 0) {
+        pendingMarkAction = { items, targetState };
+        overwriteConfirmModal.classList.add('active');
+      } else {
+        applyBatchMarking(items, targetState);
+      }
+    });
+  });
+
+  sec.appendChild(headerBar);
+  sec.appendChild(createCompactVocabGrid(items));
+  gridContainer.appendChild(sec);
+}
+function applyBatchMarking(items, targetState, mode = 'overwrite') {
+  items.forEach(v => {
+    const key = `${v.word}_${v.reading}`;
+    const hasExistingMark = markState[key] !== undefined && markState[key] !== 0;
+    
+    // If skip mode is active and the item is already marked, leave it alone
+    if (mode === 'skip' && hasExistingMark) return;
+    
+    if (targetState === 0) delete markState[key];
+    else markState[key] = targetState;
+  });
+  
+  localStorage.setItem('vocab_color_state', JSON.stringify(markState));
+  renderGrid();
+}
+    function createCompactVocabGrid(items) {
+      const grid = document.createElement('div');
+      grid.className = 'vocab-grid';
+
+      items.forEach(v => {
+        const itemKey = `${v.word}_${v.reading}`;
+        const card = document.createElement('div');
+        card.className = 'vocab-card';
+        card.setAttribute('data-state', markState[itemKey] || 0);
+
+        // Left Container: Main word layout that wraps independently
+        const mainContainer = document.createElement('div');
+        mainContainer.className = 'vocab-card-main';
+
+        const rawReading = v.reading ? v.reading.trim() : '';
+        const displayDiv = document.createElement('div');
+        displayDiv.className = 'vocab-card-display';
+        displayDiv.innerHTML = formatFuriganaHtml(v.word, rawReading);
+        mainContainer.appendChild(displayDiv);
+
+        // Right Container: Vertical stack of tag pills
+        const tagsWrapper = document.createElement('div');
+        tagsWrapper.className = 'card-tags';
+
+        (v.tags || []).forEach(t => {
+          const tagSpan = document.createElement('span');
+          tagSpan.className = `card-tag ${getTagClass(t)}`;
+          tagSpan.textContent = t;
+          tagsWrapper.appendChild(tagSpan);
+        });
+
+        card.appendChild(mainContainer);
+        card.appendChild(tagsWrapper);
+
+        card.addEventListener('click', () => {
+          if (isMarkingMode) {
+            let currentState = parseInt(card.getAttribute('data-state') || '0', 10);
+            let nextState = (currentState + 1) % 4;
+            if (nextState === 0) delete markState[itemKey];
+            else markState[itemKey] = nextState;
+
+            card.setAttribute('data-state', nextState);
+            localStorage.setItem('vocab_color_state', JSON.stringify(markState));
+            updateStats();
+          } else {
+            openVocabModal(v);
+          }
+        });
+
+        grid.appendChild(card);
+      });
+
+      return grid;
+    }
+
+    function updateStats() {
+      const counts = { 1: 0, 2: 0, 3: 0 };
+      Object.values(markState).forEach(val => { if (counts[val] !== undefined) counts[val]++; });
+      document.getElementById('count-red').textContent = `Red: ${counts[1]}`;
+      document.getElementById('count-yellow').textContent = `Yellow: ${counts[2]}`;
+      document.getElementById('count-green').textContent = `Green: ${counts[3]}`;
+    }
+
+    function generateInteractiveWordCells(word) {
+      const container = document.createElement('div');
+      container.className = 'kanji-cell-container';
+
+      let kanjiFound = 0;
+      for (const char of word) {
+        if (isKanjiChar(char)) {
+          kanjiFound++;
+          const cell = document.createElement('div');
+          cell.className = 'kanji-cell';
+          cell.textContent = char;
+
+          if (kanjiMap.has(char)) {
+            cell.title = `Click to view details for Kanji: ${char}`;
+            cell.addEventListener('click', (e) => {
+              e.stopPropagation();
+              openKanjiModal(kanjiMap.get(char));
+            });
+          } else {
+            cell.style.opacity = '0.6';
+            cell.title = `Kanji ${char} not found in dataset`;
+          }
+          container.appendChild(cell);
+        }
+      }
+
+      if (kanjiFound === 0) {
+        container.innerHTML = `<div style="font-size:0.8rem; color:var(--text-muted);">No kanji components (Kana / Special Characters only).</div>`;
+      }
+
+      return container;
+    }
+
+    function openVocabModal(v) {
+      const itemKey = `${v.word}_${v.reading}`;
+
+      const overlay = document.createElement('div');
+      overlay.className = 'modal-overlay';
+
+      const content = document.createElement('div');
+      content.className = 'modal-content';
+
+      const closeBtn = document.createElement('button');
+      closeBtn.className = 'modal-close';
+      closeBtn.innerHTML = '&times;';
+      closeBtn.addEventListener('click', popModal);
+      content.appendChild(closeBtn);
+
+      const header = document.createElement('div');
+      header.className = 'modal-header';
+
+      const wordDiv = document.createElement('div');
+      wordDiv.className = 'modal-vocab-word';
+      wordDiv.textContent = v.word || '-';
+
+      const headerDetails = document.createElement('div');
+      
+      const meaningHeading = document.createElement('h2');
+      meaningHeading.style.color = 'var(--accent-blue)';
+      meaningHeading.textContent = v.meaning || 'No meaning';
+
+      const tagBox = document.createElement('div');
+      tagBox.className = 'tag-container';
+      (v.tags || []).forEach(t => {
+        const span = document.createElement('span');
+        span.className = `tag ${getTagClass(t)}`;
+        span.textContent = t;
+        tagBox.appendChild(span);
+      });
+
+      const markBox = document.createElement('div');
+      markBox.className = 'modal-mark-box';
+      markBox.innerHTML = `<span class="mark-all-label">Status:</span>`;
+      
+      const dotsWrapper = document.createElement('div');
+      dotsWrapper.style.display = 'flex';
+      dotsWrapper.style.gap = '4px';
+
+      const updateDots = () => {
+        dotsWrapper.innerHTML = '';
+        const currentMark = markState[itemKey] || 0;
+        [0, 1, 2, 3].forEach(st => {
+          const dot = document.createElement('button');
+          const colorClass = st === 0 ? 'dot-clear' : (st === 1 ? 'dot-red' : (st === 2 ? 'dot-yellow' : 'dot-green'));
+          dot.className = `mark-dot ${colorClass}`;
+          if (currentMark === st) dot.style.transform = 'scale(1.25)';
+          dot.addEventListener('click', () => {
+            if (st === 0) delete markState[itemKey];
+            else markState[itemKey] = st;
+            localStorage.setItem('vocab_color_state', JSON.stringify(markState));
+            renderGrid();
+            updateDots();
+          });
+          dotsWrapper.appendChild(dot);
+        });
+      };
+      updateDots();
+      markBox.appendChild(dotsWrapper);
+
+      headerDetails.appendChild(meaningHeading);
+      headerDetails.appendChild(tagBox);
+      headerDetails.appendChild(markBox);
+
+      header.appendChild(wordDiv);
+      header.appendChild(headerDetails);
+
+      const bodyScrollable = document.createElement('div');
+      bodyScrollable.className = 'modal-body-scrollable';
+
+      const bodyGrid = document.createElement('div');
+      bodyGrid.className = 'modal-body-container';
+
+      const mainInfo = document.createElement('div');
+      mainInfo.className = 'modal-main-info';
+
+      const readingsBox = document.createElement('div');
+      readingsBox.className = 'readings-box';
+      readingsBox.innerHTML = `
+        <div class="reading-item">
+          <div class="label">Reading</div>
+          <div class="val">${v.reading || '-'}</div>
+        </div>
+      `;
+
+      const kanjiPanel = document.createElement('div');
+      kanjiPanel.className = 'static-panel';
+      kanjiPanel.innerHTML = `<div class="static-panel-title">Kanji Components</div>`;
+      kanjiPanel.appendChild(generateInteractiveWordCells(v.word));
+
+      mainInfo.appendChild(readingsBox);
+      mainInfo.appendChild(kanjiPanel);
+
+      const sentencePanel = document.createElement('div');
+      sentencePanel.className = 'static-panel';
+      sentencePanel.innerHTML = `<div class="static-panel-title">Example Sentences</div>`;
+
+      let sentenceCount = 0;
+      (v.sentences_wk || []).forEach(s => {
+        sentenceCount++;
+        const block = document.createElement('div');
+        block.className = 'sentence-block source-wk';
+        block.innerHTML = `
+          <div class="sentence-japanese">${s.sentence}</div>
+          <div class="sentence-english-wrapper">
+            <div class="sentence-english-text">${s.meaning || ''}</div>
+          </div>
+        `;
+        sentencePanel.appendChild(block);
+      });
+
+      (v.sentences_kaishi || []).forEach(s => {
+        sentenceCount++;
+        const block = document.createElement('div');
+        block.className = 'sentence-block source-kaishi';
+        const jp = s.sentence_html || s.sentence;
+        block.innerHTML = `
+          <div class="sentence-japanese">${jp}</div>
+          <div class="sentence-english-wrapper">
+            <div class="sentence-english-text">${s.sentence_meaning || s.meaning || ''}</div>
+          </div>
+        `;
+        sentencePanel.appendChild(block);
+      });
+
+      if (sentenceCount === 0) {
+        sentencePanel.innerHTML += `<div style="color:var(--text-muted); font-size:0.85rem;">No example sentences available.</div>`;
+      }
+
+      bodyGrid.appendChild(mainInfo);
+      bodyGrid.appendChild(sentencePanel);
+
+      bodyScrollable.appendChild(bodyGrid);
+      content.appendChild(header);
+      content.appendChild(bodyScrollable);
+      overlay.appendChild(content);
+
+      pushModal(overlay);
+    }
+
+    function openKanjiModal(k) {
+      const overlay = document.createElement('div');
+      overlay.className = 'modal-overlay';
+
+      const content = document.createElement('div');
+      content.className = 'modal-content';
+
+      const closeBtn = document.createElement('button');
+      closeBtn.className = 'modal-close';
+      closeBtn.innerHTML = '&times;';
+      closeBtn.addEventListener('click', popModal);
+      content.appendChild(closeBtn);
+
+      const header = document.createElement('div');
+      header.className = 'modal-header';
+
+      const kanjiDiv = document.createElement('div');
+      kanjiDiv.className = 'modal-vocab-word';
+      kanjiDiv.style.fontSize = '3.5rem';
+      kanjiDiv.textContent = k.kanji || '-';
+
+      const headerDetails = document.createElement('div');
+      
+      const meaningHeading = document.createElement('h2');
+      meaningHeading.style.color = 'var(--accent-blue)';
+      meaningHeading.textContent = k.meaning || 'No meaning';
+
+      const tagBox = document.createElement('div');
+      tagBox.className = 'tag-container';
+
+      const gradeVal = k.jouyou_grade !== undefined && k.jouyou_grade !== null ? k.jouyou_grade : k.grade;
+      const jlptVal = k.jlpt_level !== undefined && k.jlpt_level !== null ? k.jlpt_level : k.jlpt;
+
+      if (gradeVal) tagBox.innerHTML += `<span class="tag">Grade ${gradeVal}</span>`;
+      if (jlptVal) tagBox.innerHTML += `<span class="tag">JLPT N${jlptVal}</span>`;
+      if (k.wk_level || k.wk) tagBox.innerHTML += `<span class="tag tag-wk">WK Lvl ${k.wk_level || k.wk}</span>`;
+
+      const genkiCh = k.genki_chapter || k.genki;
+      if (genkiCh) tagBox.innerHTML += `<span class="tag tag-genki">Genki Ch ${genkiCh}</span>`;
+
+      const tobiraLvl = k.tobira_chapter || k.tobira || k.tobira_level;
+      if (tobiraLvl) tagBox.innerHTML += `<span class="tag tag-tobira">Tobira Ch ${tobiraLvl}</span>`;
+
+      headerDetails.appendChild(meaningHeading);
+      headerDetails.appendChild(tagBox);
+
+      header.appendChild(kanjiDiv);
+      header.appendChild(headerDetails);
+
+      const bodyScrollable = document.createElement('div');
+      bodyScrollable.className = 'modal-body-scrollable';
+
+      const bodyGrid = document.createElement('div');
+      bodyGrid.className = 'modal-body-container';
+
+      const mainInfo = document.createElement('div');
+      mainInfo.className = 'modal-main-info';
+
+      const readingsBox = document.createElement('div');
+      readingsBox.className = 'readings-box';
+      readingsBox.style.gridTemplateColumns = 'repeat(auto-fit, minmax(140px, 1fr))';
+      readingsBox.innerHTML = `
+        <div class="reading-item"><div class="label">Onyomi</div><div class="val">${k.onyomi || '-'}</div></div>
+        <div class="reading-item"><div class="label">Kunyomi</div><div class="val">${k.kunyomi || '-'}</div></div>
+      `;
+
+      const mnemDetails = document.createElement('details');
+      mnemDetails.className = 'compact-notes';
+      mnemDetails.open = true;
+
+      let mnemHtml = '<summary>Mnemonics & Notes</summary><div>';
+      let hasMnem = false;
+      if (k.mnemonic_meaning || k.meaning_mnemonic) {
+        hasMnem = true;
+        mnemHtml += `<div style="font-size:0.85rem; margin-bottom:6px;"><strong>Meaning:</strong> ${k.mnemonic_meaning || k.meaning_mnemonic}</div>`;
+      }
+      if (k.mnemonic_reading || k.reading_mnemonic) {
+        hasMnem = true;
+        mnemHtml += `<div style="font-size:0.85rem;"><strong>Reading:</strong> ${k.mnemonic_reading || k.reading_mnemonic}</div>`;
+      }
+      if (!hasMnem) {
+        mnemHtml += `<div style="font-size:0.85rem; color:var(--text-muted);">No mnemonics available.</div>`;
+      }
+      mnemHtml += '</div>';
+      mnemDetails.innerHTML = mnemHtml;
+
+      mainInfo.appendChild(readingsBox);
+      mainInfo.appendChild(mnemDetails);
+
+      const assocDetails = document.createElement('details');
+      assocDetails.className = 'compact-notes';
+      assocDetails.open = true;
+      assocDetails.innerHTML = '<summary>Associated Vocabulary</summary>';
+
+      const vocabListContainer = document.createElement('div');
+      vocabListContainer.className = 'vocab-list';
+      vocabListContainer.style.marginTop = '8px';
+
+      const assocVocab = [];
+      const keys = new Set();
+
+      const addVocabItem = (word, reading) => {
+        const itemKey = `${word}_${reading}`;
+        if (!keys.has(itemKey)) {
+          keys.add(itemKey);
+          const found = vocabList.find(v => v.word === word && (v.reading === reading || v.readings.includes(reading)));
+          if (found) assocVocab.push(found);
+        }
+      };
+
+      (k.genki_vocab || []).forEach(v => addVocabItem(v.word, v.furigana || v.reading || ''));
+      (k.wk_vocab || []).forEach(v => addVocabItem(v.word, v.reading || ''));
+      (k.kaishi_vocab || []).forEach(v => addVocabItem(v.word, v.reading || (v.readings ? v.readings[0] : '')));
+
+      if (assocVocab.length === 0) {
+        vocabListContainer.innerHTML = '<div style="font-size:0.80rem; color:var(--text-muted);">No associated vocabulary found.</div>';
+      } else {
+        assocVocab.forEach(v => {
+          const item = document.createElement('div');
+          item.className = 'vocab-item';
+
+          const rawReading = v.reading ? v.reading.trim() : '';
+          const wordHtml = formatFuriganaHtml(v.word, rawReading);
+
+          item.innerHTML = `
+            <div class="vocab-word-container">${wordHtml}</div>
+            <div class="vocab-meaning-wrapper">${v.meaning || ''}</div>
+            <div class="vocab-tag-group">${v.tags.map(t => `<span class="vocab-tag ${getTagClass(t)}">${t}</span>`).join('')}</div>
+          `;
+
+          item.addEventListener('click', () => openVocabModal(v));
+          vocabListContainer.appendChild(item);
+        });
+      }
+
+      assocDetails.appendChild(vocabListContainer);
+
+      bodyGrid.appendChild(mainInfo);
+      bodyGrid.appendChild(assocDetails);
+
+      bodyScrollable.appendChild(bodyGrid);
+      content.appendChild(header);
+      content.appendChild(bodyScrollable);
+      overlay.appendChild(content);
+
+      pushModal(overlay);
+    }
+
+    loadData();
+  </script>
+</body>
+</html>
